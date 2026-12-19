@@ -1,6 +1,7 @@
 <h1><img src="docs/assets/bubblegum.svg" alt="Bubblegum logo" width="64" align="middle"> Bubblegum</h1>
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Security](https://github.com/cgrodrigues/bubblegum-/actions/workflows/security.yml/badge.svg)](https://github.com/cgrodrigues/bubblegum-/actions/workflows/security.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![pandas](https://img.shields.io/badge/data-pandas-150458.svg)](https://pandas.pydata.org/)
 [![scikit-learn](https://img.shields.io/badge/ML-scikit--learn-F7931E.svg)](https://scikit-learn.org/)
@@ -48,6 +49,7 @@ in 5 minutes, with generated sample data.
 | `REAL_DATA.md` | Step-by-step test on real, labelled data, with the results |
 | `LICENSE`, `NOTICE`, `AUTHORS` | Apache-2.0 license, copyright notice and authors |
 | `docs/assets/bubblegum.svg` | The logo |
+| `.github/workflows/security.yml` | Security checks on GitHub: Bandit on the code, pip-audit on the dependencies |
 
 ## Installation
 
