@@ -1,0 +1,121 @@
+# Configuration for bubblegum.py
+# Any missing key uses the default value built into the script.
+
+input:
+  file_pattern: "*.csv"        # files to pick up from the input folder
+  separator: ","
+  encoding: "utf-8"
+  decimal: "."                 # use "," if the values come as 1.234,56
+  columns:                     # column names in the file (case-insensitive)
+    keys: [operator, country, dynamic_series]
+                               # the columns that identify a series: one series per combination of them
+                               # any number, e.g. [server] or [region, store, product]; [] = the file is one series
+    timestamp: timestamp
+    value: value
+  timestamp_format: null       # null = automatic detection; e.g. "%Y-%m-%d %H:%M:%S"
+  dayfirst: false              # true for dates like 31/12/2026
+  duplicates: sum              # several rows for the same series and timestamp: sum | mean | last | first
+  frequency: auto              # auto | none | fixed step ("h", "15min", "D")
+                               # used to detect absent timestamps and treat them as missing values
+
+data_quality:
+  min_observations: 60         # minimum observations in the series to run anomaly detection
+  min_train_observations: 30   # minimum training observations before the analysed period
+  max_missing_ratio: 0.5       # series with more missing values than this are skipped
+  missing_values:
+    method: interpolate        # zero | mean | median | ffill | bfill | interpolate | drop
+                               # use zero when a missing row means no activity (it will then be flagged)
+
+training:
+  scope: history               # history = trains only on what comes before the analysed period
+                               # all     = trains on the whole series (includes the analysed period)
+
+features:                      # used by isolation-forest and in the explanatory columns of the output
+  rolling_deviation: true      # deviation from the rolling mean
+  rolling_window: auto         # rolling mean window, in observations; auto = one cycle (24 for hourly data)
+  seasonal_deviation: true     # absolute deviation from the seasonal expected value
+  relative_deviation: true     # relative (log) deviation from the expected value; scale independent
+  seasonal_period: auto        # cycle in observations; 0 disables it
+                               # auto = from the sampling step: a day for sub-daily data (24 if hourly, 96 if
+                               # 15-minute), a week for daily data (7), a year for weekly (52) and monthly (12)
+  seasonal_cycles: 7           # how many previous cycles go into the expected-value median
+  value: false                 # the value itself (raw)
+  diff: false                  # difference to the previous observation
+  hour_of_day: false           # hour of the day (sin/cos)
+  day_of_week: false           # day of the week (sin/cos)
+
+algorithms:
+  isolation-forest:
+    n_estimators: 200
+    contamination: auto        # auto or the expected fraction of anomalies in training, e.g. 0.02
+    max_samples: auto
+    max_features: 1.0
+    bootstrap: false
+    random_state: 42
+
+  autoencoder:                 # dense network over sliding windows of the series
+    window: auto               # window size, in observations; auto = one cycle, at most 48 (24 for hourly data)
+    input: deviation           # deviation = deviation from the seasonal expected value (recommended)
+                               # value     = raw values of the series
+    log_transform: true        # works in log(1 + value): relative deviations instead of absolute ones
+                               # (in every detector, a series with negative values is never log-transformed)
+    clip: 10.0                 # limits the normalised values to +/- clip robust deviations
+    hidden_layers: [16, 4, 16] # encoder, bottleneck, decoder
+    activation: tanh           # tanh | relu | logistic | identity
+    solver: adam
+    learning_rate_init: 0.001
+    alpha: 0.0001              # L2 regularisation
+    max_iter: 500
+    tol: 0.0001
+    random_state: 42
+    threshold:                 # threshold on the training reconstruction error
+      method: mad              # mad | sigma | quantile
+      k: 5.0                   # mad: median + k * MAD; sigma: mean + k * standard deviation
+      quantile: 0.99           # used with method: quantile
+      margin: 1.0              # slack multiplier applied to the threshold
+
+  robust-zscore:               # how far each value is from its seasonal expected value
+    log_transform: true        # true = relative deviation (ratio to the expected value); false = absolute
+    threshold: 3.5             # anomaly above this many robust standard deviations (median and MAD of training)
+
+  level-shift:                 # CUSUM: sustained moves away from the expected value, not single points
+    log_transform: true        # true = relative deviation; false = absolute
+    slack: 1.0                 # deviation (in robust standard deviations) ignored at each observation
+                               # lower = catches smaller shifts, but reacts to more noise
+    threshold: 10.0            # anomaly when the accumulated deviation goes above this
+    clip: 4.0                  # most that one observation can add, so a lone spike never triggers it
+    cap: 2.0                   # the accumulated deviation stops at cap * threshold,
+                               # so the alert clears soon after the series is back to normal
+
+  forecast:                    # expected band from gradient-boosted quantile regression
+    log_transform: true        # works in log(1 + value)
+    quantiles: [0.1, 0.9]      # low and high quantiles that the two models learn
+    lags: auto                 # past values used as inputs, in observations back, e.g. [24, 48, 168]
+                               # auto = 1, 2 and 7 cycles back for sub-daily data ([24, 48, 168] if hourly),
+                               # 1 and 2 weeks back for daily data ([7, 14])
+    calibration_fraction: 0.3  # most recent share of the training data, kept aside to set the threshold
+    band_floor: 1.0            # minimum band half-width, as a fraction of the typical half-width
+    max_iter: 100              # boosting iterations
+    learning_rate: 0.1
+    max_depth: 3
+    min_samples_leaf: 10
+    random_state: 42
+    threshold:                 # how many half-widths from the middle of the quantile band is an anomaly
+      k: 5.0                   # median + k * MAD of that distance on the calibration data
+      margin: 1.0              # slack multiplier applied to the threshold
+
+voting:                        # used when --algorithm lists several detectors, separated by commas
+  min_votes: majority          # how many must flag an observation: majority | any | all | a number
+                               # level-shift never votes; it is reported in its own column
+                               # --min-votes on the command line overrides this
+
+output:
+  suffix: _anomalies           # <file>_anomalies_<run time>.csv
+  separator: ","
+  decimals: 4
+  only_anomalies: false        # true = writes only the rows flagged as anomalies
+  write_summary: true          # writes <file>_summary_<run time>.csv with the status of each series
+
+logging:
+  level: INFO                  # DEBUG | INFO | WARNING | ERROR
+  file: null                   # e.g. ./logs/bubblegum.log

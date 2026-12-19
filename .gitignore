@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Runtime data folders (default locations used by bubblegum.py)
+/in/
+/out/
+/processed/
+/error/
+/logs/
+/nab-test/
+*.log
+
+# Ground truth written by generate_sample_data.py
+/sample_truth.csv
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
