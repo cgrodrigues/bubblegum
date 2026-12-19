@@ -17,6 +17,7 @@ Usage:
                                 robust-zscore|level-shift|forecast]
                    [--min-votes majority|any|all|N]
                    [--period 24]
+    ./bubblegum.py --version
 
 Give --algorithm several detectors separated by commas to make them vote: an
 observation is then an anomaly when at least --min-votes of them flag it.
@@ -40,6 +41,8 @@ from sklearn.ensemble import HistGradientBoostingRegressor, IsolationForest
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.neural_network import MLPRegressor
 from sklearn.preprocessing import StandardScaler
+
+__version__ = "0.1.1"
 
 log = logging.getLogger("bubblegum")
 
@@ -335,6 +338,7 @@ def parse_args(argv=None) -> argparse.Namespace:
         help="period to score: N = last N observations of each series, 'all', "
              "or 'START..END' with timestamps (either side may be empty)",
     )
+    p.add_argument("-V", "--version", action="version", version=f"bubblegum {__version__}")
     return p.parse_args(argv)
 
 
